@@ -16,7 +16,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%2346B1D8'/%3E%3Crect x='3' y='9' width='10' height='4' fill='%237CC242'/%3E%3Crect x='6' y='3' width='4' height='6' fill='%23E2453C'/%3E%3C/svg%3E">
 <script src="config.js"></script>
 <script>
-window.RR_VERSION='2026.11.28-2';
+window.RR_VERSION='2026.12.01-1';
 /* 실시간 오류 기록: 학생 폰에서 난 오류를 구글 시트 [오류] 탭으로 보냄 */
 (function(){var n=0;window.RR_REPORT=function(msg,stack,extra){try{var C=window.RR_CONFIG||{};if(!C.API_URL||n>=8)return;n++;var a=null;try{a=JSON.parse(localStorage.getItem('rr-auth-v2')||'null')}catch(e){}
 fetch(C.API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},keepalive:true,body:JSON.stringify({action:'logError',token:a&&a.token||'',msg:String(msg||'').slice(0,1000),stack:String(stack||'').slice(0,3000),page:location.pathname+(location.hash.indexOf('#parent')===0?' (학부모)':''),tab:(window.RR_TAB||'')+(extra?' '+extra:''),ver:window.RR_VERSION||'',ua:navigator.userAgent.slice(0,300)})}).catch(function(){})}catch(e){}};
@@ -163,6 +163,8 @@ textarea{resize:vertical;min-height:72px}
 .corebtn[aria-pressed="true"]{border-color:var(--cc);box-shadow:0 0 0 3px color-mix(in srgb,var(--cc) 30%,transparent)}
 .coresp.awake canvas,.partner.awake canvas{filter:drop-shadow(0 0 6px #FFE680) drop-shadow(0 0 2px #F7C531)}
 .partner{position:absolute;bottom:60px;left:132px;z-index:2;animation:bob .9s steps(2) infinite .2s}
+.btn.sm{width:auto;flex:none;padding:6px 12px;font-size:14px;min-height:0}
+.minicard{border-left:4px solid #7C8799}
 .partner.pdash{animation:pdash .62s steps(8) 1;z-index:4}
 @keyframes pdash{0%{transform:translate(0,0)}35%{transform:translate(var(--dx,150px),-26px)}50%{transform:translate(var(--dx,150px),0) scale(1.15)}100%{transform:translate(0,0)}}
 .partner.wob{animation:wob .5s steps(4) 2}
@@ -487,6 +489,7 @@ const ACT={
   lec:{n:'강의',pt:5,min:45},sum:{n:'단권화',pt:7,min:60},lv1:{n:'유형 Lv1',pt:4,min:45},lv2:{n:'유형 Lv2',pt:5,min:45},
   nje:{n:'N제',pt:8,min:60},wrong:{n:'오답',pt:6,min:45},read:{n:'프린트·교과서 정독',pt:3,min:45},mem:{n:'외우기',pt:3,min:45},hw:{n:'선생님 과제',pt:4,min:45},
   word:{n:'영어단어 외우기',pt:3,min:30,once:true,subj:'e'},
+  mini:{n:'5분 미션',pt:1,min:5},
   room:{n:'방청소 스스로 하기',pt:2,life:true},gym:{n:'운동하기',pt:2,life:true},meal:{n:'세끼 건강식 먹기',pt:3,life:true}
 };
 const LECTURE_DEADLINE='2026-12-06';
@@ -494,7 +497,7 @@ const LECTURE_DEADLINE='2026-12-06';
 const MEM_VERIFIED=5,SUBJ_DAY_MAX=3,SAME_ACT_MAX=2;
 function actMin(a,s){return a==='lv2'&&['k','e','m'].includes(s)?60:(ACT[a].min||0)}
 function qPts(q,L){return questPts(q)+(q.a==='mem'&&L&&L.hidden?MEM_VERIFIED-ACT.mem.pt:0)}
-function dayLimit(L,q){if(q.a==='word')return '';const sub=L.q.filter(x=>x.done&&x.s===q.s&&x.a!=='word');
+function dayLimit(L,q){if(q.a==='word'||q.a==='mini')return '';const sub=L.q.filter(x=>x.done&&x.s===q.s&&x.a!=='word'&&x.a!=='mini');
   if(sub.length>=SUBJ_DAY_MAX)return SUBJ[q.s].n+'은(는) 하루 '+SUBJ_DAY_MAX+'회까지만 점수가 돼요';
   if(q.a!=='lec'&&sub.filter(x=>x.a===q.a).length>=SAME_ACT_MAX)return '같은 과목·같은 활동은 하루 '+SAME_ACT_MAX+'회까지만 점수가 돼요';return ''}
 const DAILY_CAP=45;
@@ -764,11 +767,12 @@ const HW_UNIT=3;
 function m1Of(st,k){const c=st&&st.m1&&st.m1.checks;return c&&c[k]?Number(c[k])||0:0}
 function m1Days(st){return Object.keys(st&&st.m1&&st.m1.checks||{})}
 function dayScoreOf(st,k){const L=(st.logs||{})[k];const m1=m1Of(st,k);if(!L)return {raw:m1,rank:m1,min:0,subjects:0,m1};
-  let raw=0,min=0;const subs=new Set();
-  L.q.forEach(q=>{if(q.done){raw+=qPts(q,L);min+=q.min||actMin(q.a,q.s);subs.add(q.s)}});
+  let raw=0,min=0,mini=0;const subs=new Set();
+  L.q.forEach(q=>{if(q.done){raw+=qPts(q,L);min+=q.min||actMin(q.a,q.s);if(q.a==='mini')mini+=qPts(q,L);else subs.add(q.s)}});
   Object.keys(L.life).forEach(a=>{if(L.life[a])raw+=ACT[a].pt});
   const eb=L.early&&L.early.pts||0;
-  return {raw:raw+eb+m1,rank:Math.min(raw,DAILY_CAP)+eb+m1,min,subjects:subs.size,early:eb,m1}}
+  /* 5분 미션(최소 시동)은 리포트 점수엔 들어가고 랭킹 점수엔 안 들어가요 */
+  return {raw:raw+eb+m1,rank:Math.min(raw-mini,DAILY_CAP)+eb+m1,min,subjects:subs.size,early:eb,m1,mini}}
 /* 자정 전 마감 보너스: 그날 퀘스트를 다 끝내고 밤 12시 전에 '오늘 끝!'을 누르면 그날 점수의 1% (올림, 최소 1점) */
 const EARLY_PCT=1;
 function calToday(){const d=new Date();return ymd(d.getFullYear(),d.getMonth()+1,d.getDate())}
@@ -791,7 +795,7 @@ function lectureBonusAvailable(s,k){if(k>LECTURE_DEADLINE)return false;const w=w
 const CORES={
   blaze:{n:'블레이즈 코어',egg:'불꽃알',c:'#E2453C',st:['미각성 코어','아기 드레이크','드레이크','이그니스 드래곤'],buff:'랜덤 크리티컬 확률 +5%',buff2:'랜덤 크리티컬 확률 +7.5%',who:'크리티컬 손맛을 노리는 타입'},
   ever:{n:'에버그린 코어',egg:'비취알',c:'#2E9E6B',st:['미각성 코어','아기 숲부엉이','숲부엉이','가디언 아울'],buff:'보스 반격(3일 쉬면 HP 회복) 회복량 절반',buff2:'보스 반격 회복량 75% 감소',who:'가끔 쉬는 날이 생기는 타입',later:'12월: 스트릭 방패 조건 5일 → 4일'},
-  aegis:{n:'이지스 코어',egg:'강철알',c:'#7C8799',st:['미각성 코어','미니 메카봇','메카봇','이지스 나이트'],buff:'힘든 날(마음 체크 컨디션 1~2) 데미지 +20%',buff2:'힘든 날 데미지 +30%',who:'컨디션이 들쭉날쭉한 타입',later:'12월: 최소 시동 퀘스트 데미지 2배'},
+  aegis:{n:'이지스 코어',egg:'강철알',c:'#7C8799',st:['미각성 코어','미니 메카봇','메카봇','이지스 나이트'],buff:'힘든 날(마음 체크 컨디션 1~2) 데미지 +20%',buff2:'힘든 날 데미지 +30%',who:'컨디션이 들쭉날쭉한 타입',later:'5분 미션(최소 시동) 데미지 2배'},
   tidal:{n:'타이달 코어',egg:'심해알',c:'#2F6FD6',st:['미각성 코어','아기 수정여우','수정여우','아쿠아 울프'],buff:'내가 고른 약점 과목 데미지 +20%',buff2:'약점 과목 데미지 +30%',who:'싫은 과목을 잡고 싶은 타입'}};
 const CORE_TH=[0,30,150,300];
 function coreOf(st,mk){st=st||S;mk=mk||monthKeyOf(TODAY());const c=st.core;return c&&c.m===mk&&CORES[c.type]?c:null}
@@ -892,7 +896,11 @@ function coreDexCard(){const dex=S.coreDex||[];return `<div class="card"><div cl
 function partnerHTML(){const c=coreOf();if(!c)return '';const s=coreStage(coreXP());return `<div class="partner ${s===3?'awake':''}"><div data-spr="core-${c.type}-${s}" data-sc="${s?3:2}"></div></div>`}
 
 /* 업데이트 소식: 학생마다 한 번만 보여 줘요 (NEWS.id 바꾸면 다시 떠요) */
-const NEWS={id:'2026-11-28b',items:[
+const NEWS={id:'2026-12-01',items:[
+  ['🌱','힘든 날엔 5분 미션','컨디션이 바닥인 날엔 오늘 탭의 5분 미션 하나만 해도 출석이 이어지고 보스도 맞아. 1점(랭킹 제외), 하루 1번, 한 달 6번.'],
+  ['👋','돌아온 날 환영','며칠 쉬었다가 돌아오면 "오늘은 하나만 같이 하자" 환영 화면부터 떠. 부담 갖지 말고 하나만!'],
+  ['🏷️','1초 감정 태그','하루 첫 공부랑 문제풀이(유형·N제·오답)를 끝내면 "가볍게 컷 / 겨우 해냄 / 뇌절 올 뻔" 중 하나를 골라 줘. 건너뛰어도 돼.'],
+  ['🛡️','강철알 업그레이드','이지스 코어(강철알)가 부화했으면 5분 미션 데미지가 2배!'],
   ['📜','보너스 체크 · 숙제검사','오늘 탭에 보너스 체크가 생겼어. 숙제를 다 하면 "숙제검사 알리기"를 누르고 마스터(선생님)께 검사받아. 마스터가 체크하면 1번에 3점(2번이면 6점, 하루 45점 상한 밖) + 마스터의 가호 7일(데미지 +10%)!'],
   ['🛡️','스트릭 방패는 마스터 허가제','공부를 못 한 날이 생기면 다음 날 "방패 알리기"를 눌러. 마스터가 허가하면 연속 출석이 이어지고 그날 보스 반격도 막아. 직접 쓸 수는 없어.'],
   ['🏁','올클리어 보너스는 6과목만','국어·영어·수학·사회·과학·한국사 퀘스트를 전부 끝내고 12시 전에 "오늘 끝!"을 누르면 보너스. 영단어는 안 쳐.'],
@@ -909,6 +917,50 @@ function newsCheck(){if(READONLY||!S.char||UI.mode!=='student'||UI.tab!=='today'
     <p class="tiny muted">크리티컬·코어 버프·출석 보상은 보스 데미지와 알 성장에만 들어가고 랭킹 점수는 그대로야. <a href="support/rules.html#core" target="_blank" rel="noopener">규칙 도감에서 자세히</a></p>
     <button class="btn gold" id="ok">확인!</button></div>`;
   phone.appendChild(m);m.querySelector('#ok').onclick=()=>{S.newsSeen=NEWS.id;save();m.remove();SND.play('item')}}
+
+/* ---------- 2단계 (12월): 5분 미션(최소 시동) · 복귀 환영 · 감정 태그 ---------- */
+/* 5분 미션: 오늘 아직 공부 퀘스트를 하나도 안 했을 때 띄워요. 1점(리포트엔 들어가고 랭킹엔 안 들어감)·데미지 10·출석 인정. 하루 1회, 한 달 6회.
+   어제(또는 오늘) 마음 체크가 힘듦(컨디션 1~2)이나 불안·무관심이면 크게, 아니면 작게 보여요. */
+const MINI_MAX=6;
+const MINI_LIST=[['m','틀린 수학 문제 1개 다시 풀기'],['e','영단어 5개 소리 내어 외우기'],['k','교과서 1쪽 소리 내어 읽기'],['c','과학 개념 1개 노트에 옮겨 쓰기'],['s','사회 핵심어 3개 뜻 써 보기'],['h','한국사 연표 한 줄 외우기']];
+function miniUsed(mk){mk=mk||monthKeyOf(TODAY());return Object.keys(S.logs).filter(d=>d.startsWith(mk)&&S.logs[d].q.some(q=>q.a==='mini'&&q.done)).length}
+function miniHard(k){return [k,addDays(k,-1)].some(d=>{const e=S.emo[d];return e&&!e.demo&&(e.cond&&e.cond<=2||['불안','무관심'].includes(e.cell))})}
+function miniCard(k,L){if(READONLY||L.q.some(q=>q.done)||L.q.some(q=>q.a==='mini'))return '';const left=MINI_MAX-miniUsed();if(left<=0)return '';
+  const x2=coreBuffFor('aegis')?' · 이지스 코어 데미지 ×2':'';
+  if(miniHard(k))return `<div class="card minicard" style="gap:6px"><div class="row between"><h3>오늘은 5분만 해도 돼</h3><span class="pill">이번 달 ${left}번 남음</span></div>
+    <p class="small">요즘 좀 힘들었지? 컨디션이 바닥인 날엔 아주 작은 것 하나만 해도 출석이 이어지고 보스도 맞아.</p>
+    <button class="btn" id="minigo">5분 미션 고르기</button><p class="tiny muted">1점 · 데미지 10${x2} · 출석 인정 · 랭킹 점수엔 안 들어가요</p></div>`;
+  return `<div class="card minicard" style="gap:4px;padding:10px 14px"><div class="row between"><span class="small"><b>오늘 너무 힘들어?</b> 5분 미션 하나로 출석 지키기</span><button class="btn ghost sm" id="minigo">5분 미션</button></div><p class="tiny muted">하루 1번 · 이번 달 ${left}번 남음 · 1점(랭킹 제외)${x2}</p></div>`}
+function miniSheet(){if(READONLY)return;const sh=document.createElement('div');sh.className='sheet';
+  sh.innerHTML=`<div class="in" role="dialog" aria-label="5분 미션"><div class="row between"><h2>5분 미션</h2><button class="chip" id="x">닫기</button></div>
+    <p class="small muted">딱 하나만 골라서 5분만 해 보자. 끝내고 누르면 바로 공격!</p>
+    ${MINI_LIST.map(([s0,t],i)=>`<button class="opt" data-m="${i}" style="width:100%;justify-content:flex-start;gap:10px"><span class="dot" style="background:${subjDot(s0)}"></span><span>${esc(t)}</span></button>`).join('')}
+    <p class="tiny muted">1점은 학부모 리포트에는 들어가고 랭킹 점수에는 안 들어가요. 하루 1번, 한 달 ${MINI_MAX}번까지.</p></div>`;
+  phone.appendChild(sh);sh.querySelector('#x').onclick=()=>sh.remove();sh.onclick=e=>{if(e.target===sh)sh.remove()};
+  sh.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const L=log();if(L.q.some(q=>q.a==='mini')||miniUsed()>=MINI_MAX){sh.remove();return}
+    const [s0,t]=MINI_LIST[+b.dataset.m];L.q.push({s:s0,a:'mini',t,pts:1,done:false,extra:true});sh.remove();
+    document.querySelectorAll('.modal').forEach(m=>m.remove());toggleQuest(L.q.length-1)})}
+/* 복귀 환영: 이틀 이상 쉬고 돌아온 날, 반격 경고보다 먼저 환영 화면을 하루 한 번 보여 줘요 */
+function awayDays(k){if(studied(k))return 0;let n=0,d=addDays(k,-1);for(;n<60;n++){if(studied(d))return n;d=addDays(d,-1)}return -1}
+function welcomeCheck(){if(READONLY||!S.char||UI.mode!=='student'||UI.tab!=='today'||document.querySelector('.modal,.sheet'))return;const k=TODAY();if(S.welcome===k)return;
+  const n=awayDays(k);if(n<2)return;S.welcome=k;save();
+  const sd=shieldDay(k);const m=document.createElement('div');m.className='modal';
+  m.innerHTML=`<div class="card" role="dialog" aria-label="복귀 환영" style="text-align:center;gap:10px"><div class="row" style="justify-content:center;gap:6px;align-items:flex-end"><span ${heroAttr()} data-sc="4"></span>${coreOf()?`<span data-spr="core-${coreOf().type}-${coreStage(coreXP())}" data-sc="3"></span>`:''}</div>
+    <h1>돌아왔구나, ${esc(S.char.name)}!</h1><p>${n}일 만이야. 쉬는 날도 모험의 일부야.<br><b>오늘은 하나만 같이 하자.</b></p>
+    <button class="btn gold" id="wmini">5분 미션으로 가볍게 시작</button><button class="btn ghost" id="wok">오늘 퀘스트 보러 가기</button>
+    <p class="tiny muted">${sd?'어제 사정이 있었다면 오늘 탭 보너스 체크에서 방패 알리기를 할 수 있어. ':''}보스 반격 소식은 보스전 탭에서 볼 수 있어.</p></div>`;
+  phone.appendChild(m);hydrate(m);SND.play('item');
+  const mini=m.querySelector('#wmini');if(miniUsed()>=MINI_MAX)mini.remove();else mini.onclick=()=>{m.remove();miniSheet()};
+  m.querySelector('#wok').onclick=()=>m.remove()}
+/* 감정 태그: 하루 첫 완료, 그리고 문제풀이(유형·N제·오답)를 끝냈을 때만 1초 태그를 물어봐요. 건너뛰어도 돼요 */
+const TAG_ACTS=['lv1','lv2','nje','wrong'];
+const TAGS=[['easy','가볍게 컷','#3E9B6B','여유 있었네! 다음엔 한 단계 어려운 걸로 도전해 봐'],['grit','겨우 해냄','#D9822B','버틴 게 실력이야. 오늘 제일 잘한 일'],['hard','뇌절 올 뻔','#D2504A','어려운 걸 끝까지 한 거 대단해. 내일 오답으로 한 번 더 보자']];
+function tagCard(){return `<div class="card tagcard" id="tagc" style="gap:8px"><div class="row between"><b>방금 공부 어땠어?</b><span class="tiny muted">1초 태그</span></div>
+  <div class="row" style="gap:6px">${TAGS.map(([id,n,c])=>`<button class="chip" data-tag="${id}" style="flex:1;justify-content:center;border-color:${c};color:${c};font-weight:700">${n}</button>`).join('')}</div>
+  <button class="chip" data-tag="" style="align-self:center;opacity:.7">건너뛰기</button></div>`}
+function bindTag(fx){const c=$('#tagc');if(!c)return;c.querySelectorAll('[data-tag]').forEach(b=>b.onclick=()=>{const L=S.logs[fx.k],q=L&&L.q[fx.qi];const id=b.dataset.tag;
+  if(!id){c.remove();return}if(q){q.tag=id;save()}const T=TAGS.find(x=>x[0]===id);c.innerHTML=`<p class="small"><b style="color:${T[2]}">${T[1]}</b> · ${T[3]}</p>`;SND.play('item');setTimeout(()=>c.remove(),2600)})}
+function tagCount(days){const o={easy:0,grit:0,hard:0};days.forEach(d=>{const L=S.logs[d];if(L)L.q.forEach(q=>{if(q.done&&q.tag&&o[q.tag]!=null)o[q.tag]++})});return o}
 
 /* ---------- 데미지 ---------- */
 const CRIT={crit:.15,mega:.03};
@@ -928,6 +980,7 @@ function damageFor(q,L){
   bonus=Math.min(100,bonus);
   let mult=(1+bonus/100)*crit;
   if(S.gauge>=100){mult*=3;S.gauge=0;why.push('궁극기 ×3')}
+  if(q.a==='mini'&&coreBuffFor('aegis')){mult*=2;why.push('이지스 코어: 5분 미션 ×2')}
   mult=Math.min(4,mult);
   return {dmg:Math.round(base*mult),why,crit:ck}}
 
@@ -1015,7 +1068,7 @@ function render(){
   if(UI.tab==='emo'){nav.hidden=true;return renderEmotion()}
   renderNav([['today','오늘'],['plan','플랜'],['boss','보스전'],['raid','레이드'],['rank','랭킹'],['me','나']],UI.tab,id=>{UI.tab=id;render();toTop()});
   ({today:renderToday,plan:renderPlan,boss:renderBoss,raid:renderRaid,rank:renderRank,me:renderMe})[UI.tab]();
-  hydrate(scr);checkSeason();setTimeout(coreCheck,UI.tab==='boss'?2600:400);setTimeout(newsCheck,1200);setTimeout(attCheck,1700);
+  hydrate(scr);checkSeason();setTimeout(coreCheck,UI.tab==='boss'?2600:400);setTimeout(welcomeCheck,300);setTimeout(newsCheck,1200);setTimeout(attCheck,1700);
 }
 document.getElementById('modeStudent').onclick=()=>{UI.mode='student';render()};
 document.getElementById('modeParent').onclick=()=>{UI.mode='parent';render()};
@@ -1196,6 +1249,7 @@ function renderToday(){
     <div class="bubble">${tot?`"퀘스트 ${tot}개 중 ${done}개 완료! ${SUBJ[bossS].boss} 체력 ${left}% 남았어"`:'"오늘은 플랜이 없는 날이야. 밀린 퀘스트를 보충하거나 쉬어도 돼"'}</div>`;
   attMark();h+=attCard();
   h+=coreCard();
+  h+=miniCard(k,L);
   if(giftReady())h+=giftCard();else if(event2Ready())h+=event2Card();
   if(blessActive())h+=`<div class="banner" style="background:#5B3B8C"><span data-spr="star" data-sc="5"></span><div><b>마스터의 가호</b><p class="small" style="opacity:.9">${S.bless.admin?'숙제검사 통과!':'선생님 과제 완료!'} ${fmt(S.bless.until)}까지 모든 공격 데미지 +${BLESS_PCT}%</p></div></div>`;
   else h+=`<div class="card" style="gap:4px"><div class="row between"><b>마스터의 가호</b><span class="pill">꺼짐</span></div><p class="tiny muted">이번 주 선생님 과제를 완료하면 1주일 동안 데미지 +${BLESS_PCT}%. 매주 과제를 하면 매주 받아요.</p></div>`;
@@ -1204,7 +1258,7 @@ function renderToday(){
   if(!tot)h+=`<p class="small muted">오늘 플랜이 비어 있어요. 플랜 탭에서 요일별 퀘스트를 넣거나, 아래 '즉석 추가'로 오늘 한 공부를 넣으세요.</p>`;
   L.q.forEach((q,i)=>{const a=ACT[q.a];const locked=q.a==='lv2'&&!L.q.some(x=>x.s===q.s&&x.a==='lv1'&&x.done)&&!q.done;
     const willBonus=q.a==='lec'&&!q.done&&lectureBonusAvailable(q.s,k);
-    const label=q.a==='word'?a.n:`${SUBJ[q.s].n} ${a.n}${q.a==='lec'?' '+(q.no||S.lecNo[q.s])+'강':''}`;
+    const label=q.a==='mini'?qName(q):q.a==='word'?a.n:`${SUBJ[q.s].n} ${a.n}${q.a==='lec'?' '+(q.no||S.lecNo[q.s])+'강':''}`;
     h+=`<div class="quest ${q.done?'done':''} ${locked?'locked':''}"><span class="dot" style="background:${subjDot(q.s)}"></span>
       <div class="body"><div class="t">${esc(label)}</div><div class="tiny muted">${actMin(q.a,q.s)}분 · ${q.done?qPts(q,L):a.pt+(willBonus?1:0)}점${q.a==='mem'?(L.hidden?' <span class="pill">인증 5점</span>':' <span class="pill">인증하면 5점</span>'):''}${q.a==='hw'?' <span class="pill purple">가호 +'+BLESS_PCT+'%</span>':''}${willBonus?' <span class="pill">베네핏 +1</span>':''}${q.done&&q.pts>a.pt?' <span class="pill">베네핏 적용</span>':''}${locked?' · 같은 과목 Lv1 먼저':''}${q.extra?' · 즉석 추가':''}</div></div>
       <button class="check" data-i="${i}" aria-label="${esc(label)} ${q.done?'완료 취소':'완료하고 공격'}" ${locked?'disabled':''}>${q.done?'✓':'공격!'}</button></div>`});
@@ -1216,7 +1270,7 @@ function renderToday(){
   scr.innerHTML=h;
   scr.querySelectorAll('.check[data-i]').forEach(b=>b.onclick=()=>toggleQuest(+b.dataset.i));
   scr.querySelectorAll('.check[data-life]').forEach(b=>b.onclick=()=>{const a=b.dataset.life;L.life[a]=!L.life[a];if(L.life[a]){S.gauge=Math.min(100,S.gauge+20);toast(`+${ACT[a].pt}점 · 궁극기 게이지 ${S.gauge}%`)}else S.gauge=Math.max(0,S.gauge-20);save();render()});
-  $('#add').onclick=addSheet;if($('#corepick'))$('#corepick').onclick=corePickSheet;
+  $('#add').onclick=addSheet;if($('#corepick'))$('#corepick').onclick=corePickSheet;if($('#minigo'))$('#minigo').onclick=miniSheet;
   $('#hid').onclick=()=>{L.hiddenReq=true;save();toast('선생님께 인증 요청을 보냈어요');render()};
   if($('#hwreq'))$('#hwreq').onclick=()=>{S.hwReq=k;save();toast('마스터께 숙제검사를 알렸어요');render()};
   if($('#shreq'))$('#shreq').onclick=()=>{const d=shieldDay(k);if(!d)return;S.shieldReq=d;save();toast('마스터께 방패를 알렸어요. 허가를 기다려 줘');render()};
@@ -1237,7 +1291,8 @@ function toggleQuest(i){
     const r=damageFor(q,L);q.dmg=r.dmg;
     let blessNew=false;if(q.a==='hw'){S.bless={from:k,until:addDays(k,6)};q.blessed=1;blessNew=true}
     save();
-    UI.pendingFx={s:q.s,before,dmg:r.dmg,pts:questPts(q),why:r.why,crit:r.crit,combo:L.q.filter(x=>x.done).length,killed:before<SUBJ[q.s].hp&&before+r.dmg>=SUBJ[q.s].hp,bless:blessNew};
+    const firstDone=L.q.filter(x=>x.done).length===1;
+    UI.pendingFx={s:q.s,qi:i,k,tag:q.a!=='mini'&&!q.tag&&(firstDone||TAG_ACTS.includes(q.a)),before,dmg:r.dmg,pts:questPts(q),why:r.why,crit:r.crit,combo:L.q.filter(x=>x.done).length,killed:before<SUBJ[q.s].hp&&before+r.dmg>=SUBJ[q.s].hp,bless:blessNew};
     UI.tab='boss';UI.boss=q.s;render();toTop();if(attFirst)setTimeout(()=>toast('출석 도장 준비 완료! 오늘 탭에서 도장을 찍어 봐'),3200);return;
   } else {
     q.done=false;delete q.dmg;if(q.blessed&&S.bless&&S.bless.from===k){delete S.bless;delete q.blessed}
@@ -1338,6 +1393,7 @@ function renderBoss(){
   `<div class="card"><div class="row between"><b>HP</b><span class="num px" id="hpnum">${fmtN(hp)} / ${fmtN(B.hp)}</span></div><div class="bar" style="height:18px"><i id="hpbar" style="width:${p}%"></i></div>
     <p class="tiny muted">방해 스킬: ${B.sk.map(esc).join(' · ')}</p>
     ${bossWarn(s,mk,hp)}</div>
+  ${fx&&fx.tag?tagCard():''}
   <div class="bossgrid">${Object.keys(SUBJ).map(x=>`<button class="bcell ${bossLeft(x,mk)?'':'kill'}" data-b="${x}" aria-pressed="${x===s}"><span data-spr="${x}" data-sc="2"></span><span class="nm">${SUBJ[x].n}</span><div class="bar"><i style="width:${pctOf(bossLeft(x,mk),SUBJ[x].hp)}%"></i></div></button>`).join('')}</div>
   ${guideHTML(mk)}
   ${hp>0?(openQ>=0?`<button class="btn" id="atk">${esc(qName(L.q[openQ]))} 완료로 공격!</button>`:`<div class="card"><p class="small">오늘 ${B.n} 퀘스트가 없어요. 오늘 탭의 '즉석 추가'로 넣을 수 있어요.</p></div>`)
@@ -1353,6 +1409,7 @@ function renderBoss(){
   if($('#atk'))$('#atk').onclick=()=>toggleQuest(openQ);
   $('#pot').onclick=()=>{S.potion[TODAY()]={n:pot.n+1,until:Date.now()+30*60e3};save();toast(`${S.char.food} 포션! 30분간 데미지 +15%`);render()};
   $('#tm').onclick=timerSheet;
+  if(fx&&fx.tag)bindTag(fx);
   if(fx)playHit(fx,B);
 }
 /* 보스 HP 구간 반응: 75%·50%·25% 아래로 내려갈 때마다 대사와 금 간 모습이 바뀌어요 */
@@ -1369,7 +1426,7 @@ function bossLine(s,hp,max){const B=SUBJ[s],st=bossStage(hp,max);
   if(st===0)return `"[${B.sk[0]}]! 이 문제는 답이 없다!"`;
   return (STAGE_LINE[s]||STAGE_LINE.e)[st-1]}
 function crackCls(hp,max){const st=bossStage(hp,max);return st>=1&&st<=3?'cr'+st:''}
-function qName(q){return q.a==='word'?ACT.word.n:`${SUBJ[q.s].n} ${ACT[q.a].n}${q.a==='lec'&&q.no?' '+q.no+'강':''}`}
+function qName(q){if(q.a==='mini')return '5분 미션 · '+(q.t||'');return q.a==='word'?ACT.word.n:`${SUBJ[q.s].n} ${ACT[q.a].n}${q.a==='lec'&&q.no?' '+q.no+'강':''}`}
 function playHit(fx,B){
   const hero=$('#hero'),boss=$('#bossSpr');if(hero){hero.classList.remove('dash');void hero.offsetWidth;hero.classList.add('dash')}
   setTimeout(()=>{
@@ -1747,11 +1804,13 @@ function parentWeek(k){
   /* 8. 추가 포인트 */
   const extra=[];days.forEach(d=>{const L=S.logs[d];if(!L)return;L.q.filter(q=>q.done&&q.a==='hw').forEach(q=>extra.push([d,'선생님 과제 완료 (마스터의 가호 7일)',qPts(q,L)]));
     if(L.hidden)extra.push([d,'외우기 선생님 인증',MEM_VERIFIED-ACT.mem.pt]);if(L.early)extra.push([d,'올클리어 보너스 (자정 전)',L.early.pts]);
-    L.q.filter(q=>q.done&&q.a==='lec'&&q.pts===6).forEach(q=>extra.push([d,SUBJ[q.s].n+' 강의 보너스',1]))});
+    L.q.filter(q=>q.done&&q.a==='lec'&&q.pts===6).forEach(q=>extra.push([d,SUBJ[q.s].n+' 강의 보너스',1]));
+    L.q.filter(q=>q.done&&q.a==='mini').forEach(q=>extra.push([d,'힘든 날 5분 미션: '+(q.t||''),1]))});
   days.forEach(d=>{const m=m1Of(S,d);if(m)extra.push([d,'히든미션 숙제검사 (마스터의 가호 7일)',m])});
   h+=`<div class="card"><h3>추가 포인트</h3>${extra.length?extra.map(([d,t,p])=>`<div class="row between small"><span>${fmt(d)} ${esc(t)}</span><b style="color:#2FA06A">+${p}점</b></div>`).join(''):'<p class="small muted">이번 주는 추가 포인트가 없어요.</p>'}</div>`;
   /* 9. 한눈에 보기 */
-  const out=[];const topS=Object.keys(sub).sort((a,b)=>sub[b].n-sub[a].n)[0];
+  const out=[];{const tc=tagCount(days),tn=tc.easy+tc.grit+tc.hard;if(tn)out.push(`공부를 마친 직후 아이가 고른 느낌: 가볍게 컷 ${tc.easy} · 겨우 해냄 ${tc.grit} · 뇌절 올 뻔 ${tc.hard}.${tc.hard>=3&&tc.hard>=tn/2?' 버겁다고 느낀 공부가 많았어요. 난이도를 한 단계 낮춘 교재를 섞어 주면 좋아요.':tc.easy>=3&&tc.easy>=tn*.7?' 대부분 여유 있게 끝냈어요. 조금 더 어려운 문제에 도전할 때예요.':tc.grit>=2?' 힘들어도 끝까지 해낸 날이 있어요. 그 과정을 칭찬해 주세요.':''}`)}
+  const topS=Object.keys(sub).sort((a,b)=>sub[b].n-sub[a].n)[0];
   if(topS)out.push(`가장 많이 한 과목은 ${SUBJ[topS].n}(${sub[topS].n}회)이에요.`);
   if(!cur&&A.on===7||cur&&A.on===nDays&&nDays>=3)out.push(`${cur?'이번 주 들어':'7일'} 하루도 빠짐없이 공부했어요. 자기 주도 학습에서 가장 어려운 부분을 해내고 있어요.`);
   const empty=Object.keys(SUBJ).filter(s=>!sub[s]);if(A.cnt&&empty.length&&empty.length<6)out.push(`이번 주 ${empty.map(s=>SUBJ[s].n).join('·')} 기록이 없어요. 플랜에 빠져 있는지, 학원에서 하는지 확인해 보세요.`);
